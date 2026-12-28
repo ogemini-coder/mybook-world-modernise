@@ -135,6 +135,7 @@ Stock `/usr/sbin/smbd` and `/etc/samba/smb.conf` are left untouched so you can r
    ```sh
    mv /etc/init.d/S90smbd /etc/init.d/_SK90smbd
    ```
+   *(If you previously installed Optware, also check `/opt/etc/init.d/` for `S08samba` or similar and disable it with `mv /opt/etc/init.d/S08samba /opt/etc/init.d/_S08samba && chmod -x /opt/etc/init.d/_S08samba`, otherwise Optware's old Samba will grab port 445 on boot before `S90smbd36` starts.)*
 8. Reboot the NAS and confirm both SSH and SMBv2 come back cleanly.
 
 ---

@@ -20,6 +20,7 @@ All prebuilt binaries are **statically linked, non-PIE, stripped ARMv5TE EABI5**
 | **BusyBox** | `1.38.0` | Modern side-by-side CLI utilities (keeps stock `/bin/busybox` v1.1.1 untouched so WD boot scripts never break) | `bin/busybox` |
 | **rsync** | `3.5.2` | Modern rsync (protocol 33, `xxhash` + `zlib`, fixes legacy CVEs, works over Dropbear SSH) | `bin/rsync` |
 | **lftp** | `4.9.3` | Modern FTPS/HTTPS/SFTP client statically linked with **OpenSSL 3.5.10** (TLS 1.2/1.3) + Mozilla CA bundle | `bin/lftp`, `config/cacert.pem` |
+| **ReadyMedia (MiniDLNA)** | `1.3.3` | Lightweight DLNA/UPnP media server replacing Twonky (SQLite 3.47.2, FFmpeg 6.1.2 demuxers, FLAC/Vorbis/ID3/EXIF/JPEG) | `bin/minidlnad`, `config/minidlna.conf`, `init.d/S91minidlna` |
 | **Init scripts** | - | Boot-persistent startup scripts that leave stock daemons untouched for easy rollback | `init.d/` |
 | **Samba config** | - | Clean `smb36.conf` with SMBv2 enabled and commented templates for adding your own shares | `config/smb36.conf` |
 | **Build scripts** | - | Reproducible x86_64 Linux cross-compile scripts for all components | `scripts/` |
@@ -171,6 +172,29 @@ All three install into `/usr/local/bin/` side-by-side so stock `/bin/busybox` (v
 
 ---
 
+### Step 5: Replace Twonky With ReadyMedia (MiniDLNA 1.3.3)
+
+Replaces WD's legacy Twonky media server with a lightweight static MiniDLNA binary (stores its SQLite DB on `/DataVolume/.minidlna` so it survives reboots and does not fill rootfs).
+
+1. Edit `config/minidlna.conf` locally if you want to customise `media_dir` paths.
+2. From your host, copy the binary, config, and init script:
+   ```sh
+   scp bin/minidlnad root@<NAS_IP>:/usr/local/bin/minidlnad
+   scp config/minidlna.conf root@<NAS_IP>:/etc/minidlna.conf
+   scp init.d/S91minidlna root@<NAS_IP>:/etc/init.d/S91minidlna
+   ```
+3. On the NAS, stop and disable Twonky (using WD's `_SK` convention), then start MiniDLNA:
+   ```sh
+   chmod 755 /usr/local/bin/minidlnad /etc/init.d/S91minidlna
+   /etc/init.d/S97twonkyserver stop || true
+   [ -f /etc/init.d/S97twonkyserver ] && mv /etc/init.d/S97twonkyserver /etc/init.d/_SK97twonkyserver
+   /etc/init.d/S91minidlna start
+   /etc/init.d/S91minidlna status
+   ```
+4. Check the status page at `http://<NAS_IP>:8200/`. To force a full media rescan after changing `media_dir`, run `/etc/init.d/S91minidlna rescan`.
+
+---
+
 ## Rollback
 
 Because stock binaries and configs are preserved:
@@ -193,6 +217,13 @@ Because stock binaries and configs are preserved:
   ```sh
   mv /usr/sbin/sftp-server.orig /usr/sbin/sftp-server
   ```
+- **Restore stock Twonky:**
+  ```sh
+  /etc/init.d/S91minidlna stop
+  mv /etc/init.d/S91minidlna /etc/init.d/_SK91minidlna
+  mv /etc/init.d/_SK97twonkyserver /etc/init.d/S97twonkyserver
+  /etc/init.d/S97twonkyserver start
+  ```
 
 ---
 
@@ -208,6 +239,7 @@ chmod +x scripts/*.sh
 ./scripts/build-busybox.sh
 ./scripts/build-rsync.sh
 ./scripts/build-lftp.sh
+./scripts/build-minidlna.sh
 ```
 
 Each script downloads the `armv5l-linux-musleabi-cross` toolchain and upstream release tarball into `./work/` and outputs stripped static binaries to `./out/`.

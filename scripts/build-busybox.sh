@@ -24,6 +24,29 @@ if [ ! -d "busybox-$BUSYBOX_VER" ]; then
 fi
 
 cd "busybox-$BUSYBOX_VER"
+
+# Linux 2.6.24 ARM lacks ppoll() (ENOSYS); fall back to poll() so top/vi/less/hexedit/ash work
+if ! grep -q 'errno == ENOSYS' libbb/poll_with_signals.c; then
+    python3 - <<'PY'
+p = 'libbb/poll_with_signals.c'
+s = open(p).read()
+old = '	n = ppoll(pfd, 1, timeout >= 0 ? &tv : NULL, &orig_mask);
+	sigprocmask2(SIG_SETMASK, &orig_mask);
+	return n;'
+new = '	n = ppoll(pfd, 1, timeout >= 0 ? &tv : NULL, &orig_mask);
+	if (n < 0 && errno == ENOSYS) {
+		sigprocmask2(SIG_SETMASK, &orig_mask);
+		if (bb_got_signal)
+			goto eintr;
+		return poll(pfd, 1, timeout);
+	}
+	sigprocmask2(SIG_SETMASK, &orig_mask);
+	return n;'
+assert old in s, 'poll_with_signals.c pattern not found'
+open(p, 'w').write(s.replace(old, new, 1))
+PY
+fi
+
 make distclean >/dev/null 2>&1 || true
 make defconfig
 

@@ -55,8 +55,9 @@ sed -i "s|^CONFIG_CROSS_COMPILER_PREFIX=.*|CONFIG_CROSS_COMPILER_PREFIX=\"${T}-\
 sed -i "s|^CONFIG_EXTRA_CFLAGS=.*|CONFIG_EXTRA_CFLAGS=\"-march=armv5te -mtune=arm926ej-s -O2\"|" .config
 sed -i "s|^CONFIG_EXTRA_LDFLAGS=.*|CONFIG_EXTRA_LDFLAGS=\"-static -no-pie\"|" .config
 
-# Disable applets/features incompatible with Linux 2.6.24 or musl
-for opt in CONFIG_TC CONFIG_FEATURE_UTMP CONFIG_FEATURE_WTMP CONFIG_SEEDRNG CONFIG_SHA1_HWACCEL CONFIG_SHA256_HWACCEL; do
+# Disable applets/features incompatible with Linux 2.6.24, musl, or stock OpenSSL 0.9.8
+# (FEATURE_WGET_OPENSSL spawns stock /usr/bin/openssl 0.9.8 on the NAS, breaking HTTPS)
+for opt in CONFIG_TC CONFIG_FEATURE_UTMP CONFIG_FEATURE_WTMP CONFIG_SEEDRNG CONFIG_SHA1_HWACCEL CONFIG_SHA256_HWACCEL CONFIG_FEATURE_WGET_OPENSSL; do
     sed -i "s|^${opt}=y|# ${opt} is not set|" .config
 done
 

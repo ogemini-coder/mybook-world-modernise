@@ -17,9 +17,12 @@ All prebuilt binaries are **statically linked, non-PIE, stripped ARMv5TE EABI5**
 | **Dropbear** (`dropbearmulti`) | `2026.95` | Modern SSH server/client (`ed25519`, `curve25519`, `chacha20-poly1305`, post-quantum hybrid KEX `mlkem768x25519` / `sntrup761x25519`) | `bin/dropbearmulti` |
 | **OpenSSH `sftp-server`** | `9.9p2` | Modern SFTP subsystem so OpenSSH 9+ `scp` / `scp -r` and `sftp` work cleanly with Dropbear | `bin/sftp-server` |
 | **Samba** (`smbd`, `nmbd`, `smbpasswd`, `pdbedit`, `testparm`) | `3.6.25` | **SMBv2 (`0x0202`, SMB 2.0.2)** file sharing compatible with Windows 10/11 without enabling SMBv1 | `bin/samba36/` |
+| **BusyBox** | `1.38.0` | Modern side-by-side CLI utilities (keeps stock `/bin/busybox` v1.1.1 untouched so WD boot scripts never break) | `bin/busybox` |
+| **rsync** | `3.5.2` | Modern rsync (protocol 33, `xxhash` + `zlib`, fixes legacy CVEs, works over Dropbear SSH) | `bin/rsync` |
+| **lftp** | `4.9.3` | Modern FTPS/HTTPS/SFTP client statically linked with **OpenSSL 3.5.10** (TLS 1.2/1.3) + Mozilla CA bundle | `bin/lftp`, `config/cacert.pem` |
 | **Init scripts** | - | Boot-persistent startup scripts that leave stock daemons untouched for easy rollback | `init.d/` |
 | **Samba config** | - | Clean `smb36.conf` with SMBv2 enabled and commented templates for adding your own shares | `config/smb36.conf` |
-| **Build scripts** | - | Reproducible x86_64 Linux cross-compile scripts for all three components | `scripts/` |
+| **Build scripts** | - | Reproducible x86_64 Linux cross-compile scripts for all components | `scripts/` |
 
 Checksums for all prebuilt binaries are in [`SHA256SUMS`](SHA256SUMS).
 
@@ -136,6 +139,37 @@ Stock `/usr/sbin/smbd` and `/etc/samba/smb.conf` are left untouched so you can r
 
 ---
 
+### Step 4: Install Modern CLI Tools (`busybox 1.38.0`, `rsync 3.5.2`, `lftp 4.9.3`)
+
+All three install into `/usr/local/bin/` side-by-side so stock `/bin/busybox` (v1.1.1) and WD's init scripts remain untouched.
+
+1. On the NAS, create target directories:
+   ```sh
+   mkdir -p /usr/local/bin /etc/ssl/certs
+   ```
+2. From your host, copy the binaries and Mozilla CA bundle:
+   ```sh
+   scp bin/busybox bin/rsync bin/lftp root@<NAS_IP>:/usr/local/bin/
+   scp config/cacert.pem root@<NAS_IP>:/etc/ssl/certs/cacert.pem
+   ```
+3. On the NAS, set permissions, link `cert.pem` for OpenSSL's default CA path, and verify:
+   ```sh
+   chmod +x /usr/local/bin/busybox /usr/local/bin/rsync /usr/local/bin/lftp
+   ln -sf /etc/ssl/certs/cacert.pem /etc/ssl/cert.pem
+   /usr/local/bin/busybox | head -n 2
+   /usr/local/bin/rsync --version | head -n 5
+   /usr/local/bin/lftp --version | head -n 5
+   /usr/local/bin/lftp -e "cat https://example.com | head -n 5; bye"
+   ```
+4. *(Optional)* Expose BusyBox applets on demand without touching `/bin` or `/usr/bin`:
+   ```sh
+   mkdir -p /usr/local/bb/bin
+   /usr/local/bin/busybox --install -s /usr/local/bb/bin
+   ```
+   Then prepend `/usr/local/bb/bin` to `PATH` interactively whenever you want modern applets.
+
+---
+
 ## Rollback
 
 Because stock binaries and configs are preserved:
@@ -170,6 +204,9 @@ chmod +x scripts/*.sh
 ./scripts/build-dropbear.sh
 ./scripts/build-sftp-server.sh
 ./scripts/build-samba36.sh
+./scripts/build-busybox.sh
+./scripts/build-rsync.sh
+./scripts/build-lftp.sh
 ```
 
 Each script downloads the `armv5l-linux-musleabi-cross` toolchain and upstream release tarball into `./work/` and outputs stripped static binaries to `./out/`.

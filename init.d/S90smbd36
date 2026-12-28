@@ -10,7 +10,9 @@ start() {
     [ -x "$SMBDIR/smbd" ] || { echo "$SMBDIR/smbd missing"; exit 1; }
     [ -f "$CONFIG" ] || { echo "$CONFIG missing"; exit 1; }
     mkdir -p /var/lock/samba /var/log/samba /var/run/nmbd
-    chmod 0755 /var/lock/samba
+    chmod 0755 /var/lock/samba /var/run/nmbd
+    pidof smbd >/dev/null 2>&1 || rm -f /var/run/smbd-smb36.conf.pid
+    pidof nmbd >/dev/null 2>&1 || rm -f /var/run/nmbd-smb36.conf.pid
     echo -n "Starting Samba 3.6 smbd (SMBv2): "
     nice -n -10 "$SMBDIR/smbd" -D -s "$CONFIG"
     if pidof smbd >/dev/null 2>&1; then echo "OK"; else echo "FAIL"; fi
@@ -24,6 +26,7 @@ stop() {
     killall smbd nmbd 2>/dev/null || true
     sleep 1
     killall -9 smbd nmbd 2>/dev/null || true
+    rm -f /var/run/smbd-smb36.conf.pid /var/run/nmbd-smb36.conf.pid
     echo "OK"
 }
 

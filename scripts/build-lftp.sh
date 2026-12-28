@@ -44,7 +44,9 @@ if [ ! -f "$SYSROOT/lib/libncurses.a" ]; then
      CC="$T-gcc" CFLAGS="-O2 -march=armv5te -mtune=arm926ej-s" ./configure \
        --host="$T" --prefix="$SYSROOT" --without-shared --with-normal \
        --without-debug --without-ada --without-cxx --without-cxx-binding \
-       --without-manpages --without-progs --without-tests --disable-stripping --enable-widec=no
+       --without-manpages --without-progs --without-tests --disable-stripping --enable-widec=no \
+       --with-default-terminfo-dir=/usr/share/terminfo \
+       --with-fallbacks=xterm,xterm-256color,linux,vt100,vt220,screen,screen-256color,ansi
      make -j"$(nproc)" && make install.libs install.includes)
 fi
 

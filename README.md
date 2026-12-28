@@ -25,6 +25,7 @@ All prebuilt binaries are **statically linked, non-PIE, stripped ARMv5TE EABI5**
 | **htop** | `3.5.3` | Interactive process viewer (ncurses 6.5 with compiled-in terminfo fallbacks, Linux 2.6.24-safe) | `bin/htop` |
 | **iperf** (iperf2) | `2.2.2` | Network throughput benchmark server/client (compatible with iperf 2.x devices) | `bin/iperf` |
 | **iperf3** | `3.22.2` | Modern iperf3 network throughput server/client (built without OpenSSL/stdatomic for Linux 2.6.24) | `bin/iperf3` |
+| **aria2** (`aria2c`) | `1.37.0` | Lightweight CLI HTTP/HTTPS (TLS 1.3) & BitTorrent/DHT/Magnet downloader (OpenSSL 3.5.10 + internal ARC4) | `bin/aria2c`, `config/aria2.conf` |
 | **ReadyMedia (MiniDLNA)** | `1.3.3` | Lightweight DLNA/UPnP media server replacing Twonky (SQLite 3.47.2, FFmpeg 6.1.2 demuxers, FLAC/Vorbis/ID3/EXIF/JPEG) | `bin/minidlnad`, `config/minidlna.conf`, `init.d/S91minidlna` |
 | **Init scripts** | - | Boot-persistent startup scripts that leave stock daemons untouched for easy rollback | `init.d/` |
 | **Samba config** | - | Clean `smb36.conf` with SMBv2 enabled and commented templates for adding your own shares | `config/smb36.conf` |
@@ -146,7 +147,7 @@ Stock `/usr/sbin/smbd` and `/etc/samba/smb.conf` are left untouched so you can r
 
 ---
 
-### Step 4: Install Modern CLI Tools (`busybox 1.38.0`, `rsync 3.5.2`, `lftp 4.9.3`, `smartmontools 7.5`, `ncdu 1.22`, `htop 3.5.3`, `iperf 2.2.2`, `iperf3 3.22.2`)
+### Step 4: Install Modern CLI Tools (`busybox 1.38.0`, `rsync 3.5.2`, `lftp 4.9.3`, `smartmontools 7.5`, `ncdu 1.22`, `htop 3.5.3`, `iperf 2.2.2`, `iperf3 3.22.2`, `aria2 1.37.0`)
 
 All install into `/usr/local/bin/` side-by-side so stock `/bin/busybox` (v1.1.1) and WD's init scripts remain untouched.
 
@@ -156,13 +157,13 @@ All install into `/usr/local/bin/` side-by-side so stock `/bin/busybox` (v1.1.1)
    ```
 2. From your host, copy the binaries and Mozilla CA bundle:
    ```sh
-   scp bin/busybox bin/rsync bin/lftp bin/smartctl bin/smartd bin/ncdu bin/htop bin/iperf bin/iperf3 root@<NAS_IP>:/usr/local/bin/
+   scp bin/busybox bin/rsync bin/lftp bin/smartctl bin/smartd bin/ncdu bin/htop bin/iperf bin/iperf3 bin/aria2c root@<NAS_IP>:/usr/local/bin/
    scp config/cacert.pem root@<NAS_IP>:/etc/ssl/certs/cacert.pem
    ```
 3. On the NAS, set permissions, link `cert.pem` for OpenSSL's default CA path, and verify:
    ```sh
    chmod +x /usr/local/bin/busybox /usr/local/bin/rsync /usr/local/bin/lftp \
-            /usr/local/bin/smartctl /usr/local/bin/smartd /usr/local/bin/ncdu /usr/local/bin/htop /usr/local/bin/iperf /usr/local/bin/iperf3
+            /usr/local/bin/smartctl /usr/local/bin/smartd /usr/local/bin/ncdu /usr/local/bin/htop /usr/local/bin/iperf /usr/local/bin/iperf3 /usr/local/bin/aria2c
    ln -sf /etc/ssl/certs/cacert.pem /etc/ssl/cert.pem
    /usr/local/bin/busybox | head -n 2
    /usr/local/bin/rsync --version | head -n 5
@@ -254,6 +255,7 @@ chmod +x scripts/*.sh
 ./scripts/build-htop.sh
 ./scripts/build-iperf2.sh
 ./scripts/build-iperf3.sh
+./scripts/build-aria2.sh
 ```
 
 Each script downloads the `armv5l-linux-musleabi-cross` toolchain and upstream release tarball into `./work/` and outputs stripped static binaries to `./out/`.

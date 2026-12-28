@@ -1,0 +1,37 @@
+#!/bin/sh
+#
+# Start/stop modern Dropbear SSH (static ARMv5TE musl)
+# Runs on port 2222 by default so stock S50sshd on port 22 remains untouched as fallback.
+# Change PORT=22 once you are happy and have disabled S50sshd.
+
+PORT=2222
+BIN=/usr/local/sbin/dropbearmulti
+KEYDIR=/etc/dropbear
+PIDFILE=/var/run/dropbear.pid
+
+start() {
+    [ -x "$BIN" ] || { echo "$BIN missing"; exit 1; }
+    mkdir -p "$KEYDIR"
+    [ -f "$KEYDIR/dropbear_ed25519_host_key" ] || "$BIN" dropbearkey -t ed25519 -f "$KEYDIR/dropbear_ed25519_host_key"
+    if [ -f "$PIDFILE" ] && kill -0 $(cat "$PIDFILE") 2>/dev/null; then
+        echo "dropbear already running (pid $(cat "$PIDFILE"))"
+        return 0
+    fi
+    echo "Starting dropbear on port $PORT..."
+    "$BIN" dropbear -p "$PORT" -r "$KEYDIR/dropbear_ed25519_host_key" -P "$PIDFILE"
+}
+
+stop() {
+    if [ -f "$PIDFILE" ]; then
+        echo "Stopping dropbear..."
+        kill $(cat "$PIDFILE") 2>/dev/null || true
+        rm -f "$PIDFILE"
+    fi
+}
+
+case "$1" in
+    start) start ;;
+    stop) stop ;;
+    restart) stop; sleep 1; start ;;
+    *) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac

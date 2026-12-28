@@ -1,0 +1,183 @@
+# WD My Book World Edition (White Light) Modernisation Pack
+
+Static, drop-in ARMv5TE (`musl`) binaries, configs, init scripts, and reproducible cross-compile scripts to make a 2006-era **Western Digital My Book World Edition (White Light)** usable with modern SSH clients and Windows 10/11 without replacing the stock firmware or opening the case.
+
+## Target Hardware & Firmware
+
+- **Device:** WD My Book World Edition (White Light), single-bay (`WDH1NC`) or dual-bay (`WDH2NC`)
+- **SoC / CPU:** Oxford / PLX OX810SE (`ARM926EJ-S`, `armv5tejl`, 128 MB RAM)
+- **Stock Firmware:** `01.02.14` (Linux `2.6.24.4`, glibc `2.3.4`)
+
+All prebuilt binaries are **statically linked, non-PIE, stripped ARMv5TE EABI5** executables compiled with `armv5l-linux-musleabi-cross` and verified to contain no 64-bit kernel atomic helpers (`__kernel_cmpxchg64`), which do not exist on Linux 2.6.24.
+
+## What Is Included
+
+| Component | Version | Purpose | Path |
+| --- | --- | --- | --- |
+| **Dropbear** (`dropbearmulti`) | `2026.95` | Modern SSH server/client (`ed25519`, `curve25519`, `chacha20-poly1305`, post-quantum hybrid KEX `mlkem768x25519` / `sntrup761x25519`) | `bin/dropbearmulti` |
+| **OpenSSH `sftp-server`** | `9.9p2` | Modern SFTP subsystem so OpenSSH 9+ `scp` / `scp -r` and `sftp` work cleanly with Dropbear | `bin/sftp-server` |
+| **Samba** (`smbd`, `nmbd`, `smbpasswd`, `pdbedit`, `testparm`) | `3.6.25` | **SMBv2 (`0x0202`, SMB 2.0.2)** file sharing compatible with Windows 10/11 without enabling SMBv1 | `bin/samba36/` |
+| **Init scripts** | - | Boot-persistent startup scripts that leave stock daemons untouched for easy rollback | `init.d/` |
+| **Samba config** | - | Clean `smb36.conf` with SMBv2 enabled and commented templates for adding your own shares | `config/smb36.conf` |
+| **Build scripts** | - | Reproducible x86_64 Linux cross-compile scripts for all three components | `scripts/` |
+
+Checksums for all prebuilt binaries are in [`SHA256SUMS`](SHA256SUMS).
+
+---
+
+## Prerequisites
+
+1. SSH enabled on the NAS (stock Web UI: Advanced Mode -> Network -> SSH Access).
+2. Because stock OpenSSH only offers legacy SHA-1 algorithms, connect initially with explicit legacy flags (replace `<NAS_IP>` with your NAS IP):
+   ```sh
+   ssh -o KexAlgorithms=+diffie-hellman-group14-sha1 \
+       -o HostKeyAlgorithms=+ssh-rsa \
+       -o PubkeyAcceptedAlgorithms=+ssh-rsa \
+       -o Ciphers=+aes128-cbc,3des-cbc \
+       -o MACs=+hmac-sha1 \
+       root@<NAS_IP>
+   ```
+   For initial file copies before Dropbear is running, use `scp -O` with the same `-o` flags.
+3. Back up anything important before making changes.
+
+---
+
+## Installation Guide
+
+### Step 1: Install Modern SSH (Dropbear 2026.95)
+
+1. On the NAS, create `/usr/local/sbin` if it does not exist:
+   ```sh
+   mkdir -p /usr/local/sbin
+   ```
+2. From your host, copy `dropbearmulti` and `S51dropbear` to the NAS (using the legacy `scp -O` flags above):
+   ```sh
+   scp -O <legacy-flags> bin/dropbearmulti root@<NAS_IP>:/usr/local/sbin/dropbearmulti
+   scp -O <legacy-flags> init.d/S51dropbear root@<NAS_IP>:/etc/init.d/S51dropbear
+   ```
+3. On the NAS, make them executable and start Dropbear on port `2222` first (keeps stock SSH on port `22` as a safety net):
+   ```sh
+   chmod +x /usr/local/sbin/dropbearmulti /etc/init.d/S51dropbear
+   /etc/init.d/S51dropbear start
+   ```
+4. From your host, verify plain modern SSH works with no legacy flags:
+   ```sh
+   ssh -p 2222 root@<NAS_IP>
+   ```
+5. **(Optional) Move Dropbear to port 22:** once confirmed working, disable stock `S50sshd`, change `PORT=2222` to `PORT=22` in `/etc/init.d/S51dropbear`, and restart:
+   ```sh
+   /etc/init.d/S50sshd stop
+   rm -f /etc/init.d/S50sshd   # symlink to _SK50sshd; stock script remains intact
+   sed -i 's/^PORT=2222/PORT=22/' /etc/init.d/S51dropbear
+   /etc/init.d/S51dropbear restart
+   ```
+   *(If your SSH client warns about a changed host key for `<NAS_IP>`, run `ssh-keygen -R <NAS_IP>`.)*
+
+---
+
+### Step 2: Install Modern `sftp-server` (OpenSSH 9.9p2)
+
+Dropbear delegates SFTP (and OpenSSH 9+ `scp`) to `/usr/sbin/sftp-server`. Replacing WD's 2008 binary fixes `scp -r` into new directories and modern SFTP clients.
+
+1. From your host (plain `scp`, no legacy flags needed once Dropbear is on port 22):
+   ```sh
+   scp bin/sftp-server root@<NAS_IP>:/tmp/sftp-server
+   ```
+2. On the NAS (keeps a backup of the stock binary):
+   ```sh
+   mv /usr/sbin/sftp-server /usr/sbin/sftp-server.orig
+   mv /tmp/sftp-server /usr/sbin/sftp-server
+   chmod +x /usr/sbin/sftp-server
+   ```
+   No Dropbear restart is required.
+
+---
+
+### Step 3: Install Samba 3.6.25 (SMBv2)
+
+Stock `/usr/sbin/smbd` and `/etc/samba/smb.conf` are left untouched so you can roll back in seconds.
+
+1. On the NAS, create the target directory:
+   ```sh
+   mkdir -p /usr/local/samba36
+   ```
+2. Edit `config/smb36.conf` locally to add your shares (see the commented templates at the bottom of [`config/smb36.conf`](config/smb36.conf)).
+3. Copy the Samba 3.6 binaries, config, and init script to the NAS:
+   ```sh
+   scp bin/samba36/* root@<NAS_IP>:/usr/local/samba36/
+   scp config/smb36.conf root@<NAS_IP>:/etc/samba/smb36.conf
+   scp init.d/S90smbd36 root@<NAS_IP>:/etc/init.d/S90smbd36
+   ```
+4. On the NAS, install the codepages, set permissions, and validate the config:
+   ```sh
+   chmod +x /usr/local/samba36/smbd /usr/local/samba36/nmbd \
+            /usr/local/samba36/smbpasswd /usr/local/samba36/pdbedit \
+            /usr/local/samba36/testparm /etc/init.d/S90smbd36
+   cp /usr/local/samba36/*.dat /etc/samba/
+   /usr/local/samba36/testparm -s /etc/samba/smb36.conf
+   ```
+5. Stop stock Samba and start Samba 3.6:
+   ```sh
+   /etc/init.d/S90smbd stop
+   /etc/init.d/S90smbd36 start
+   chmod 0755 /var/lock/samba
+   /etc/init.d/S90smbd36 status
+   ```
+6. Test from Windows Explorer (`\\<NAS_IP>\Public` or your custom share).
+   - Note for **Windows 11 24H2+**: Microsoft disables unauthenticated guest SMB logons by default. Either use a password-protected share (Example B in `smb36.conf`) and sign in with your NAS user, or add a Samba user with:
+     ```sh
+     /usr/local/samba36/smbpasswd -c /etc/samba/smb36.conf -a <username>
+     ```
+7. Make Samba 3.6 persistent across reboots by disabling the stock init script (using WD's `_SK` naming convention):
+   ```sh
+   mv /etc/init.d/S90smbd /etc/init.d/_SK90smbd
+   ```
+8. Reboot the NAS and confirm both SSH and SMBv2 come back cleanly.
+
+---
+
+## Rollback
+
+Because stock binaries and configs are preserved:
+
+- **Restore stock Samba:**
+  ```sh
+  /etc/init.d/S90smbd36 stop
+  mv /etc/init.d/S90smbd36 /etc/init.d/_SK90smbd36
+  mv /etc/init.d/_SK90smbd /etc/init.d/S90smbd
+  /etc/init.d/S90smbd start
+  ```
+- **Restore stock OpenSSH:**
+  ```sh
+  /etc/init.d/S51dropbear stop
+  mv /etc/init.d/S51dropbear /etc/init.d/_SK51dropbear
+  ln -s _SK50sshd /etc/init.d/S50sshd
+  /etc/init.d/S50sshd start
+  ```
+- **Restore stock `sftp-server`:**
+  ```sh
+  mv /usr/sbin/sftp-server.orig /usr/sbin/sftp-server
+  ```
+
+---
+
+## Building From Source
+
+If you prefer to compile the binaries yourself on an x86_64 Linux host (`gcc`, `make`, `curl`, `tar`, `bzip2`, `patch`, `file`):
+
+```sh
+chmod +x scripts/*.sh
+./scripts/build-dropbear.sh
+./scripts/build-sftp-server.sh
+./scripts/build-samba36.sh
+```
+
+Each script downloads the `armv5l-linux-musleabi-cross` toolchain and upstream release tarball into `./work/` and outputs stripped static binaries to `./out/`.
+
+---
+
+## Caveats & Security Notes
+
+- **LAN only:** This replaces the userland SSH, SFTP, and SMB daemons, not the underlying Linux `2.6.24.4` kernel or WD's stock web UI. Do **not** expose this device to the internet.
+- **CPU ceiling:** The OX810SE is a single-core 200 MHz ARM9 without hardware AES acceleration. SMBv2 LAN transfers are fast and reliable; encrypted `scp`/`sftp` will still be CPU-bound (~1 to 3 MB/s).
+- **Web UI share management:** Because `S90smbd36` uses `/etc/samba/smb36.conf`, shares added via WD's legacy Web UI will not automatically appear in `smb36.conf`. Manage shares directly in `/etc/samba/smb36.conf`.

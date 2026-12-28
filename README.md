@@ -23,6 +23,7 @@ All prebuilt binaries are **statically linked, non-PIE, stripped ARMv5TE EABI5**
 | **smartmontools** (`smartctl`, `smartd`) | `7.5` | Disk SMART health/attribute monitoring (use `-d sat` on the OX810SE SATA controller) | `bin/smartctl`, `bin/smartd` |
 | **ncdu** | `1.22` | Fast interactive disk usage analyser (ncurses 6.5 with compiled-in terminfo fallbacks) | `bin/ncdu` |
 | **htop** | `3.5.3` | Interactive process viewer (ncurses 6.5 with compiled-in terminfo fallbacks, Linux 2.6.24-safe) | `bin/htop` |
+| **iperf** (iperf2) | `2.2.2` | Network throughput benchmark server/client (compatible with iperf 2.x devices) | `bin/iperf` |
 | **ReadyMedia (MiniDLNA)** | `1.3.3` | Lightweight DLNA/UPnP media server replacing Twonky (SQLite 3.47.2, FFmpeg 6.1.2 demuxers, FLAC/Vorbis/ID3/EXIF/JPEG) | `bin/minidlnad`, `config/minidlna.conf`, `init.d/S91minidlna` |
 | **Init scripts** | - | Boot-persistent startup scripts that leave stock daemons untouched for easy rollback | `init.d/` |
 | **Samba config** | - | Clean `smb36.conf` with SMBv2 enabled and commented templates for adding your own shares | `config/smb36.conf` |
@@ -144,7 +145,7 @@ Stock `/usr/sbin/smbd` and `/etc/samba/smb.conf` are left untouched so you can r
 
 ---
 
-### Step 4: Install Modern CLI Tools (`busybox 1.38.0`, `rsync 3.5.2`, `lftp 4.9.3`, `smartmontools 7.5`, `ncdu 1.22`, `htop 3.5.3`)
+### Step 4: Install Modern CLI Tools (`busybox 1.38.0`, `rsync 3.5.2`, `lftp 4.9.3`, `smartmontools 7.5`, `ncdu 1.22`, `htop 3.5.3`, `iperf 2.2.2`)
 
 All install into `/usr/local/bin/` side-by-side so stock `/bin/busybox` (v1.1.1) and WD's init scripts remain untouched.
 
@@ -154,13 +155,13 @@ All install into `/usr/local/bin/` side-by-side so stock `/bin/busybox` (v1.1.1)
    ```
 2. From your host, copy the binaries and Mozilla CA bundle:
    ```sh
-   scp bin/busybox bin/rsync bin/lftp bin/smartctl bin/smartd bin/ncdu bin/htop root@<NAS_IP>:/usr/local/bin/
+   scp bin/busybox bin/rsync bin/lftp bin/smartctl bin/smartd bin/ncdu bin/htop bin/iperf root@<NAS_IP>:/usr/local/bin/
    scp config/cacert.pem root@<NAS_IP>:/etc/ssl/certs/cacert.pem
    ```
 3. On the NAS, set permissions, link `cert.pem` for OpenSSL's default CA path, and verify:
    ```sh
    chmod +x /usr/local/bin/busybox /usr/local/bin/rsync /usr/local/bin/lftp \
-            /usr/local/bin/smartctl /usr/local/bin/smartd /usr/local/bin/ncdu /usr/local/bin/htop
+            /usr/local/bin/smartctl /usr/local/bin/smartd /usr/local/bin/ncdu /usr/local/bin/htop /usr/local/bin/iperf
    ln -sf /etc/ssl/certs/cacert.pem /etc/ssl/cert.pem
    /usr/local/bin/busybox | head -n 2
    /usr/local/bin/rsync --version | head -n 5
@@ -250,6 +251,7 @@ chmod +x scripts/*.sh
 ./scripts/build-smartmontools.sh
 ./scripts/build-ncdu.sh
 ./scripts/build-htop.sh
+./scripts/build-iperf2.sh
 ```
 
 Each script downloads the `armv5l-linux-musleabi-cross` toolchain and upstream release tarball into `./work/` and outputs stripped static binaries to `./out/`.
